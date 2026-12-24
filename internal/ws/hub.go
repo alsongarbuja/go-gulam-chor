@@ -134,32 +134,65 @@ func (h *Hub) HandleMessage(c *Client, msg InboundMessage) {
 		}
 		h.broadcastLocked(entry)
 		h.maybeScheduleBotLocked(entry)
+	case "LEAVE_ROOM":
+		h.removeClientLocked(c)
+		c.SendJSON(RoomClosedMessage{Type: "ROOM_CLOSED"})
+
+	case "END_ROOM":
+		entry := h.rooms[c.RoomCode]
+		if entry == nil || entry.Game.HostID != c.ID {
+			return
+		}
+		for _, client := range entry.Clients {
+			client.RoomCode = ""
+			client.SendJSON(RoomClosedMessage{
+				Type:    "ROOM_CLOSED",
+				Message: "The host ended the game.",
+			})
+		}
+		delete(h.rooms, entry.Game.Code)
 	}
 }
 
 func (h *Hub) Unregister(c *Client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.removeClientLocked(c)
+}
 
+func (h *Hub) removeClientLocked(c *Client) {
+	if c.RoomCode == "" {
+		return
+	}
 	entry, ok := h.rooms[c.RoomCode]
 	if !ok {
+		c.RoomCode = ""
 		return
 	}
+
 	delete(entry.Clients, c.ID)
+	c.RoomCode = ""
 
 	if len(entry.Clients) == 0 {
-		delete(h.rooms, c.RoomCode)
+		delete(h.rooms, entry.Game.Code)
 		return
 	}
 
-	for _, p := range entry.Game.Players {
-		if p.ID == c.ID {
-			p.IsBot = true
-			p.Name = p.Name + " (Bot)"
-			break
+	// In LOBBY, remove the player seat completely.
+	// During PLAYING/FINISHED, turn their seat into a bot so the table continues smoothly.
+	if entry.Game.Phase == game.PhaseLobby {
+		_ = entry.Game.RemovePlayer(c.ID)
+	} else {
+		for _, p := range entry.Game.Players {
+			if p.ID == c.ID {
+				p.IsBot = true
+				p.Name = p.Name + " (Bot)"
+				break
+			}
 		}
 	}
 
+	// Reassign host if the host left
 	if entry.Game.HostID == c.ID {
 		for id := range entry.Clients {
 			entry.Game.HostID = id

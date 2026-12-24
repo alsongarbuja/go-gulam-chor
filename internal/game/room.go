@@ -310,3 +310,14 @@ func (r *Room) checkGameOver() bool {
 	}
 	return false
 }
+
+func (r *Room) RemovePlayer(playerID string) error {
+	for i, p := range r.Players {
+		if p.ID == playerID {
+			r.Players = append(r.Players[:i], r.Players[i+1:]...)
+			r.LastEvent = fmt.Sprintf("%s left the room.", p.Name)
+			return nil
+		}
+	}
+	return errors.New("player not found")
+}

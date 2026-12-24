@@ -342,6 +342,20 @@
       color: var(--muted);
       text-transform: uppercase;
     }
+
+    .btn-danger {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+.btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.28);
+}
+.topbar-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
     </style>
   </head>
   <body>
@@ -383,10 +397,18 @@
         <button type="button" id="btn-add-bot" class="btn btn-secondary">+ Add Bot</button>
         <button type="button" id="btn-start-game" class="btn btn-primary" disabled>Start Game</button>
       </div>
+      <button type="button"
+              id="btn-exit-lobby"
+              class="btn btn-danger btn-sm"
+              style="width:100%;
+                     margin-top:12px">Exit Room</button>
       <p id="waiting-note" class="waiting-note hidden">Waiting for host to start the game...</p>
     </section>
     <!-- 3. GAME TABLE VIEW -->
     <main id="view-table" class="table-wrap hidden">
+      <div class="topbar-actions">
+        <button type="button" id="btn-exit-game" class="btn btn-danger btn-sm">Exit Game</button>
+      </div>
       <div id="opponents-grid" class="opponents-grid"></div>
       <div class="ticker">
         <span id="turn-indicator" class="turn-indicator">Waiting...</span>
@@ -404,7 +426,11 @@
         <p id="gameover-sub" class="subtitle"></p>
         <ul id="ranking-list" class="ranking-list">
         </ul>
-        <button type="button" id="btn-play-again" class="btn btn-primary hidden">Play Again</button>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button type="button" id="btn-end-game" class="btn btn-danger hidden">End Game</button>
+          <button type="button" id="btn-play-again" class="btn btn-primary hidden">Play Again</button>
+          <button type="button" id="btn-exit-gameover" class="btn btn-secondary">Exit to Lobby</button>
+        </div>
         <p id="gameover-wait" class="waiting-note hidden">Waiting for host...</p>
       </div>
     </div>
@@ -444,6 +470,14 @@
           currentState = msg;
           render(msg);
         }
+        if (msg.type === "ROOM_CLOSED") {
+          currentState = null;
+          views.lobby.classList.add("hidden");
+          views.table.classList.add("hidden");
+          views.gameover.classList.add("hidden");
+          views.entry.classList.remove("hidden");
+          if (msg.message) showError(msg.message);
+        }
       };
       ws.onerror = () => showError("Unable to connect to game server.");
     }
@@ -455,6 +489,11 @@
     }
 
     // Entry actions
+    const leaveRoom = () => send({ type: "LEAVE_ROOM" });
+    document.getElementById("btn-exit-lobby").onclick = leaveRoom;
+    document.getElementById("btn-exit-game").onclick = leaveRoom;
+    document.getElementById("btn-exit-gameover").onclick = leaveRoom;
+    document.getElementById("btn-end-game").onclick = () => send({ type: "END_ROOM" });
     document.getElementById("btn-create").onclick = () => {
       const name = document.getElementById("player-name").value.trim();
       if (!name) return showError("Please enter your name.");
@@ -612,6 +651,7 @@
       });
 
       document.getElementById("btn-play-again").classList.toggle("hidden", !isHost);
+      document.getElementById("btn-end-game").classList.toggle("hidden", !isHost);
       document.getElementById("gameover-wait").classList.toggle("hidden", isHost);
     }
     </script>

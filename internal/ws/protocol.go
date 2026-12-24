@@ -24,3 +24,8 @@ type StateMessage struct {
 	Type string `json:"type"`
 	game.GameStateView
 }
+
+type RoomClosedMessage struct {
+	Type    string `json:"type"`
+	Message string `json:"message,omitempty"`
+}

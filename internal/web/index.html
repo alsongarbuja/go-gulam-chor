@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description"
+          content="Play Gulam Chor, a multiplayer Nepali card game, in your browser." />
+    <title>Gulam Chor</title>
+    <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --surface-2: #222631;
+      --border: #2f3545;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --danger: #ef4444;
+      --safe: #10b981;
+      --card-bg: #faf9f6;
+      --card-text: #111827;
+      --card-red: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Shared Panel Styles */
+    .panel {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+    input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 16px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #111827; width: 100%; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: #2c3140; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin: 18px 0;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .row { display: flex; gap: 10px; }
+    .row input { text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; }
+
+    .error-toast {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+
+    /* Lobby */
+    .room-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    .code-badge { font-size: 1.4rem; font-weight: 800; letter-spacing: 0.18em; color: var(--accent); }
+
+    .seat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .seat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 54px;
+    }
+    .seat.empty {
+      background: transparent;
+      border-style: dashed;
+      color: var(--muted);
+      justify-content: center;
+      font-size: 0.85rem;
+    }
+    .seat-name { font-weight: 600; font-size: 0.92rem; display: flex; align-items: center; gap: 6px; }
+    .tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      background: var(--border);
+      color: var(--text);
+    }
+    .tag-host { background: rgba(245, 158, 11, 0.2); color: var(--accent); }
+    .tag-bot { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+
+    .waiting-note {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
+
+    /* Game Table */
+    .table-wrap {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .opponents-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+    .opp-seat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      min-width: 155px;
+      text-align: center;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .opp-seat.is-turn { border-color: var(--accent); }
+    .opp-seat.is-target {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+    }
+    .opp-seat.is-safe { border-color: rgba(16, 185, 129, 0.5); opacity: 0.8; }
+
+    .opp-meta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+    .status-pill {
+      font-size: 0.65rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--safe);
+      color: #052e16;
+      font-weight: 800;
+    }
+    .status-pill.loser { background: var(--danger); color: #fff; }
+
+    .card-backs {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      min-height: 62px;
+    }
+    .card-back {
+      width: 36px;
+      height: 54px;
+      border-radius: 6px;
+      background: repeating-linear-gradient(
+        45deg,
+        #1e293b,
+        #1e293b 5px,
+        #334155 5px,
+        #334155 10px
+      );
+      border: 2px solid #cbd5e1;
+      margin-left: -14px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .card-back:first-child { margin-left: 0; }
+    .card-back.clickable { cursor: pointer; }
+    .card-back.clickable:hover {
+      transform: translateY(-10px);
+      border-color: var(--accent);
+      z-index: 10;
+    }
+
+    /* Center Ticker */
+    .ticker {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .turn-indicator {
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .turn-indicator.yours { background: var(--accent); color: #111827; }
+    .last-event { font-size: 0.92rem; color: var(--text); text-align: right; }
+
+    /* My Hand */
+    .hand-tray {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+    }
+    .hand-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
+    .hand-cards {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      min-height: 112px;
+    }
+    .card-face {
+      width: 74px;
+      height: 108px;
+      border-radius: 10px;
+      background: var(--card-bg);
+      color: var(--card-text);
+      border: 2px solid #e5e7eb;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-weight: 800;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+      user-select: none;
+    }
+    .card-face.red { color: var(--card-red); }
+    .card-face.joker { border-color: var(--accent); box-shadow: 0 0 14px rgba(245, 158, 11, 0.4); }
+    .card-rank { font-size: 1.15rem; line-height: 1; text-align: left; }
+    .card-suit { font-size: 1.9rem; line-height: 1; text-align: center; }
+    .card-rank-btm { font-size: 1.15rem; line-height: 1; text-align: right; transform: rotate(180deg); }
+
+    /* Game Over Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 17, 21, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .ranking-list { list-style: none; margin: 16px 0 22px; display: flex; flex-direction: column; gap: 8px; }
+    .ranking-list li {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+
+    #host-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #muted-room-code {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    </style>
+  </head>
+  <body>
+    <!-- 1. ENTRY SCREEN -->
+    <section id="view-entry" class="panel">
+      <h1>Gulam Chor</h1>
+      <p class="subtitle">2–6 players • Match pairs • Don't get stuck with the Jack</p>
+      <div class="field">
+        <label for="player-name">Your Name</label>
+        <input id="player-name"
+               type="text"
+               placeholder="Enter display name"
+               maxlength="16"
+               autocomplete="off" />
+      </div>
+      <button type="button" id="btn-create" class="btn btn-primary">Create Room</button>
+      <div class="divider">OR JOIN</div>
+      <div class="row">
+        <input id="room-code-input"
+               type="text"
+               placeholder="CODE"
+               maxlength="4"
+               autocomplete="off" />
+        <button type="button" id="btn-join" class="btn btn-secondary">Join</button>
+      </div>
+      <div id="entry-error" class="error-toast hidden"></div>
+    </section>
+    <!-- 2. LOBBY VIEW -->
+    <section id="view-lobby" class="panel hidden">
+      <div class="room-header">
+        <div>
+          <span id="muted-room-code">Room Code</span>
+          <div id="lobby-code" class="code-badge">----</div>
+        </div>
+        <button type="button" id="btn-copy-code" class="btn btn-secondary btn-sm">Copy Code</button>
+      </div>
+      <div id="seat-grid" class="seat-grid"></div>
+      <div id="host-controls" class="hidden">
+        <button type="button" id="btn-add-bot" class="btn btn-secondary">+ Add Bot</button>
+        <button type="button" id="btn-start-game" class="btn btn-primary" disabled>Start Game</button>
+      </div>
+      <p id="waiting-note" class="waiting-note hidden">Waiting for host to start the game...</p>
+    </section>
+    <!-- 3. GAME TABLE VIEW -->
+    <main id="view-table" class="table-wrap hidden">
+      <div id="opponents-grid" class="opponents-grid"></div>
+      <div class="ticker">
+        <span id="turn-indicator" class="turn-indicator">Waiting...</span>
+        <span id="last-event" class="last-event">Game started!</span>
+      </div>
+      <section class="hand-tray">
+        <div class="hand-label">Your Hand (<span id="my-card-count">0</span>)</div>
+        <div id="my-hand" class="hand-cards"></div>
+      </section>
+    </main>
+    <!-- GAME OVER OVERLAY -->
+    <div id="overlay-gameover" class="overlay hidden">
+      <div class="panel">
+        <h1 id="gameover-title">Game Over</h1>
+        <p id="gameover-sub" class="subtitle"></p>
+        <ul id="ranking-list" class="ranking-list">
+        </ul>
+        <button type="button" id="btn-play-again" class="btn btn-primary hidden">Play Again</button>
+        <p id="gameover-wait" class="waiting-note hidden">Waiting for host...</p>
+      </div>
+    </div>
+    <script>
+    const SUIT_SYMBOLS = { spades: "♠", hearts: "♥", diamonds: "♦", clubs: "♣" };
+    let ws = null;
+    let myId = null;
+    let currentState = null;
+
+    // Elements
+    const views = {
+      entry: document.getElementById("view-entry"),
+      lobby: document.getElementById("view-lobby"),
+      table: document.getElementById("view-table"),
+      gameover: document.getElementById("overlay-gameover"),
+    };
+
+    const showError = (msg) => {
+      const el = document.getElementById("entry-error");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    };
+
+    function connectWS(onOpen) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        onOpen();
+        return;
+      }
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = onOpen;
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === "WELCOME") myId = msg.playerId;
+        if (msg.type === "ERROR") showError(msg.message);
+        if (msg.type === "GAME_STATE") {
+          currentState = msg;
+          render(msg);
+        }
+      };
+      ws.onerror = () => showError("Unable to connect to game server.");
+    }
+
+    function send(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(payload));
+      }
+    }
+
+    // Entry actions
+    document.getElementById("btn-create").onclick = () => {
+      const name = document.getElementById("player-name").value.trim();
+      if (!name) return showError("Please enter your name.");
+      connectWS(() => send({ type: "CREATE_ROOM", name }));
+    };
+
+    document.getElementById("btn-join").onclick = () => {
+      const name = document.getElementById("player-name").value.trim();
+      const code = document.getElementById("room-code-input").value.trim().toUpperCase();
+      if (!name) return showError("Please enter your name.");
+      if (code.length !== 4) return showError("Enter a valid 4-character room code.");
+      connectWS(() => send({ type: "JOIN_ROOM", code, name }));
+    };
+
+    // Lobby actions
+    document.getElementById("btn-copy-code").onclick = () => {
+      if (currentState) navigator.clipboard.writeText(currentState.roomCode);
+    };
+    document.getElementById("btn-add-bot").onclick = () => send({ type: "ADD_BOT" });
+    document.getElementById("btn-start-game").onclick = () => send({ type: "START_GAME" });
+    document.getElementById("btn-play-again").onclick = () => send({ type: "START_GAME" });
+
+    function render(state) {
+      document.getElementById("entry-error").classList.add("hidden");
+      views.entry.classList.add("hidden");
+
+      const isHost = state.hostId === myId;
+
+      if (state.phase === "LOBBY") {
+        views.lobby.classList.remove("hidden");
+        views.table.classList.add("hidden");
+        views.gameover.classList.add("hidden");
+        renderLobby(state, isHost);
+      } else {
+        views.lobby.classList.add("hidden");
+        views.table.classList.remove("hidden");
+        renderTable(state);
+        if (state.phase === "FINISHED") {
+          views.gameover.classList.remove("hidden");
+          renderGameOver(state, isHost);
+        } else {
+          views.gameover.classList.add("hidden");
+        }
+      }
+    }
+
+    function renderLobby(state, isHost) {
+      document.getElementById("lobby-code").textContent = state.roomCode;
+      const grid = document.getElementById("seat-grid");
+      grid.innerHTML = "";
+
+      for (let i = 0; i < 6; i++) {
+        const p = state.players[i];
+        const seat = document.createElement("div");
+        if (!p) {
+          seat.className = "seat empty";
+          seat.textContent = "Empty Seat";
+        } else {
+          seat.className = "seat";
+          const tags = [];
+          if (p.id === state.hostId) tags.push(`<span class="tag tag-host">Host</span>`);
+          if (p.isBot) tags.push(`<span class="tag tag-bot">Bot</span>`);
+          seat.innerHTML = `
+            <span class="seat-name">${p.name} ${tags.join("")}</span>
+            ${isHost && p.isBot ? `<button class="btn btn-secondary btn-sm" onclick="send({type:'REMOVE_BOT', botId:'${p.id}'})">×</button>` : ""}
+          `;
+        }
+        grid.appendChild(seat);
+      }
+
+      document.getElementById("host-controls").classList.toggle("hidden", !isHost);
+      document.getElementById("waiting-note").classList.toggle("hidden", isHost);
+      document.getElementById("btn-add-bot").disabled = state.players.length >= 6;
+      document.getElementById("btn-start-game").disabled = state.players.length < 2;
+    }
+
+    function renderTable(state) {
+      const oppGrid = document.getElementById("opponents-grid");
+      oppGrid.innerHTML = "";
+      const isMyTurn = state.currentTurnId === myId;
+
+      state.players.filter((p) => p.id !== myId).forEach((p) => {
+        const isTarget = isMyTurn && state.targetPlayerId === p.id && state.phase === "PLAYING";
+        const seat = document.createElement("div");
+        seat.className = `opp-seat ${state.currentTurnId === p.id ? "is-turn" : ""} ${isTarget ? "is-target" : ""} ${p.status === "SAFE" ? "is-safe" : ""}`;
+
+        let badge = "";
+        if (p.status === "SAFE") badge = `<span class="status-pill">SAFE #${p.finishOrder}</span>`;
+        if (p.status === "LOSER") badge = `<span class="status-pill loser">GULAM CHOR</span>`;
+
+        const backs = document.createElement("div");
+        backs.className = "card-backs";
+        for (let i = 0; i < p.cardCount; i++) {
+          const card = document.createElement("div");
+          card.className = `card-back ${isTarget ? "clickable" : ""}`;
+          if (isTarget) {
+            card.title = `Draw card ${i + 1} from ${p.name}`;
+            card.onclick = () => send({ type: "DRAW_CARD", cardIndex: i });
+          }
+          backs.appendChild(card);
+        }
+
+        seat.innerHTML = `<div class="opp-meta">${p.name} ${badge}</div>`;
+        seat.appendChild(backs);
+        oppGrid.appendChild(seat);
+      });
+
+      const turnEl = document.getElementById("turn-indicator");
+      const current = state.players.find((p) => p.id === state.currentTurnId);
+      turnEl.className = `turn-indicator ${isMyTurn ? "yours" : ""}`;
+      turnEl.textContent = isMyTurn ? "Your turn — pick a card!" : current ? `${current.name}'s turn` : "Finished";
+      document.getElementById("last-event").textContent = state.lastEvent;
+
+      // Render My Hand
+      const handEl = document.getElementById("my-hand");
+      handEl.innerHTML = "";
+      const myHand = state.myHand || [];
+      document.getElementById("my-card-count").textContent = myHand.length;
+      myHand.forEach((c) => {
+        const isRed = c.suit === "hearts" || c.suit === "diamonds";
+        const isJack = c.rank === "J";
+        const el = document.createElement("div");
+        el.className = `card-face ${isRed ? "red" : ""} ${isJack ? "joker" : ""}`;
+        el.innerHTML = `
+          <div class="card-rank">${c.rank}</div>
+          <div class="card-suit">${SUIT_SYMBOLS[c.suit]}</div>
+          <div class="card-rank-btm">${c.rank}</div>
+        `;
+        handEl.appendChild(el);
+      });
+    }
+
+    function renderGameOver(state, isHost) {
+      const loser = state.players.find((p) => p.id === state.loserId);
+      document.getElementById("gameover-sub").textContent = loser
+        ? `${loser.name} got stuck with the Jack!`
+        : "Round complete.";
+
+      const list = document.getElementById("ranking-list");
+      list.innerHTML = "";
+      const sorted = [...state.players].sort((a, b) => {
+        if (a.status === "LOSER") return 1;
+        if (b.status === "LOSER") return -1;
+        return a.finishOrder - b.finishOrder;
+      });
+      sorted.forEach((p) => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <span>${p.name}</span>
+          <span style="color:${p.status === "LOSER" ? "var(--danger)" : "var(--safe)"}">
+            ${p.status === "LOSER" ? "Gulam Chor" : `Safe #${p.finishOrder}`}
+          </span>
+        `;
+        list.appendChild(li);
+      });
+
+      document.getElementById("btn-play-again").classList.toggle("hidden", !isHost);
+      document.getElementById("gameover-wait").classList.toggle("hidden", isHost);
+    }
+    </script>
+  </body>
+</html>

@@ -356,6 +356,156 @@
   justify-content: flex-end;
   gap: 8px;
 }
+    /* Oval Card Table Layout */
+    .table-wrap {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .table-arena {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0;
+    }
+
+    .oval-table {
+      position: relative;
+      width: 78%;
+      height: 68%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 45%, #1d5e43 0%, #133e2d 62%, #0c261c 100%);
+      border: 14px solid #3b2a1e;
+      box-shadow:
+        inset 0 0 40px rgba(0, 0, 0, 0.55),
+        0 0 0 3px #1e150e,
+        0 24px 60px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Discard pile in the center */
+    .discard-pile {
+      position: relative;
+      width: 190px;
+      height: 150px;
+    }
+    .discard-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56px;
+      height: 82px;
+      border-radius: 7px;
+      background: var(--card-bg);
+      color: var(--card-text);
+      border: 1px solid #d1d5db;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-weight: 800;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+    }
+    .discard-card.red { color: var(--card-red); }
+    .discard-card .card-rank { font-size: 0.85rem; }
+    .discard-card .card-suit { font-size: 1.25rem; }
+    .discard-card .card-rank-btm { font-size: 0.85rem; }
+
+    /* Seats positioned around the oval */
+    .table-seat {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 5;
+    }
+
+    .seat-badge {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .table-seat.is-turn .seat-badge {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+    }
+    .table-seat.is-target .seat-badge {
+      border-color: var(--accent);
+      background: #272013;
+    }
+    .table-seat.is-safe { opacity: 0.78; }
+
+    .seat-cards-wrap {
+      transform-origin: center center;
+    }
+
+    /* Your hand anchored at bottom center */
+    .table-seat.me {
+      z-index: 12;
+    }
+    .table-seat.me .hand-cards {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 0;
+    }
+    .table-seat.me .card-face {
+      width: 68px;
+      height: 100px;
+      margin-left: -14px;
+      transition: transform 0.15s ease;
+    }
+    .table-seat.me .card-face:first-child { margin-left: 0; }
+    .table-seat.me .card-face:hover {
+      transform: translateY(-10px);
+      z-index: 20;
+    }
+
+    @media (max-width: 720px) {
+      .table-arena { height: 480px; }
+      .oval-table { width: 88%; height: 60%; border-width: 10px; }
+      .table-seat.me .card-face { width: 54px; height: 80px; margin-left: -16px; }
+    }
+
+        /* Floating layer for card animations */
+    #fx-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+
+    .flying-card {
+      position: fixed;
+      width: 56px;
+      height: 82px;
+      border-radius: 7px;
+      margin: 0;
+      transform-origin: center center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+      will-change: transform;
+    }
     </style>
   </head>
   <body>
@@ -409,15 +559,16 @@
       <div class="topbar-actions">
         <button type="button" id="btn-exit-game" class="btn btn-danger btn-sm">Exit Game</button>
       </div>
-      <div id="opponents-grid" class="opponents-grid"></div>
       <div class="ticker">
         <span id="turn-indicator" class="turn-indicator">Waiting...</span>
         <span id="last-event" class="last-event">Game started!</span>
       </div>
-      <section class="hand-tray">
-        <div class="hand-label">Your Hand (<span id="my-card-count">0</span>)</div>
-        <div id="my-hand" class="hand-cards"></div>
-      </section>
+      <div id="table-arena" class="table-arena">
+        <div class="oval-table">
+          <div id="discard-pile" class="discard-pile"></div>
+        </div>
+        <div id="seats-layer"></div>
+      </div>
     </main>
     <!-- GAME OVER OVERLAY -->
     <div id="overlay-gameover" class="overlay hidden">
@@ -466,19 +617,19 @@
         const msg = JSON.parse(e.data);
         if (msg.type === "WELCOME") myId = msg.playerId;
         if (msg.type === "ERROR") showError(msg.message);
-        if (msg.type === "GAME_STATE") {
-          currentState = msg;
-          render(msg);
-        }
         if (msg.type === "ROOM_CLOSED") {
           currentState = null;
+          lastAnimatedSeq = 0;
           views.lobby.classList.add("hidden");
           views.table.classList.add("hidden");
           views.gameover.classList.add("hidden");
           views.entry.classList.remove("hidden");
           if (msg.message) showError(msg.message);
         }
-      };
+        if (msg.type === "GAME_STATE") {
+          handleGameStateWithAnimations(msg);
+        }
+      };``
       ws.onerror = () => showError("Unable to connect to game server.");
     }
 
@@ -570,61 +721,140 @@
       document.getElementById("btn-start-game").disabled = state.players.length < 2;
     }
 
-    function renderTable(state) {
-      const oppGrid = document.getElementById("opponents-grid");
-      oppGrid.innerHTML = "";
-      const isMyTurn = state.currentTurnId === myId;
+        // Keep random positions stable across re-renders so cards don't jump
+    const discardJitterCache = new Map();
+    function getDiscardTransform(key) {
+      if (!discardJitterCache.has(key)) {
+        const dx = (Math.random() - 0.5) * 60;
+        const dy = (Math.random() - 0.5) * 40;
+        const deg = (Math.random() - 0.5) * 70;
+        discardJitterCache.set(key, { dx, dy, deg });
+      }
+      return discardJitterCache.get(key);
+    }
 
-      state.players.filter((p) => p.id !== myId).forEach((p) => {
-        const isTarget = isMyTurn && state.targetPlayerId === p.id && state.phase === "PLAYING";
+    function renderTable(state) {
+      const seatsLayer = document.getElementById("seats-layer");
+      seatsLayer.innerHTML = "";
+
+      const isMyTurn = state.currentTurnId === myId;
+      const players = state.players;
+      const myIdx = players.findIndex((p) => p.id === myId);
+      const n = players.length;
+
+      // Rotate player list so "me" is always first (bottom center seat)
+      const ordered = myIdx >= 0
+        ? [...players.slice(myIdx), ...players.slice(0, myIdx)]
+        : players;
+
+      // Ellipse radii as percentages of .table-arena
+      const rx = 43;
+      const ry = 42;
+
+      ordered.forEach((p, relIdx) => {
+        // Start at 90deg (bottom center), go clockwise
+        const angleDeg = 90 + (360 / n) * relIdx;
+        const angleRad = (angleDeg * Math.PI) / 180;
+        const left = 50 + rx * Math.cos(angleRad);
+        const top = 50 + ry * Math.sin(angleRad);
+
+        const isMe = p.id === myId;
+        const isTarget = !isMe && isMyTurn && state.targetPlayerId === p.id && state.phase === "PLAYING";
+
         const seat = document.createElement("div");
-        seat.className = `opp-seat ${state.currentTurnId === p.id ? "is-turn" : ""} ${isTarget ? "is-target" : ""} ${p.status === "SAFE" ? "is-safe" : ""}`;
+        seat.dataset.playerId = p.id;
+        seat.className = `table-seat ${isMe ? "me" : ""} ${state.currentTurnId === p.id ? "is-turn" : ""} ${isTarget ? "is-target" : ""} ${p.status === "SAFE" ? "is-safe" : ""}`;
+        seat.style.left = `${left}%`;
+        seat.style.top = `${top}%`;
 
         let badge = "";
         if (p.status === "SAFE") badge = `<span class="status-pill">SAFE #${p.finishOrder}</span>`;
         if (p.status === "LOSER") badge = `<span class="status-pill loser">GULAM CHOR</span>`;
 
-        const backs = document.createElement("div");
-        backs.className = "card-backs";
-        for (let i = 0; i < p.cardCount; i++) {
-          const card = document.createElement("div");
-          card.className = `card-back ${isTarget ? "clickable" : ""}`;
-          if (isTarget) {
-            card.title = `Draw card ${i + 1} from ${p.name}`;
-            card.onclick = () => send({ type: "DRAW_CARD", cardIndex: i });
+        const cardsWrap = document.createElement("div");
+        cardsWrap.className = "seat-cards-wrap";
+
+        if (isMe) {
+          // Your own hand at bottom center, upright
+          const handDiv = document.createElement("div");
+          handDiv.className = "hand-cards";
+          (state.myHand || []).forEach((c) => {
+            const isRed = c.suit === "hearts" || c.suit === "diamonds";
+            const isJack = c.rank === "J";
+            const el = document.createElement("div");
+            el.className = `card-face ${isRed ? "red" : ""} ${isJack ? "joker" : ""}`;
+            el.innerHTML = `
+              <div class="card-rank">${c.rank}</div>
+              <div class="card-suit">${SUIT_SYMBOLS[c.suit]}</div>
+              <div class="card-rank-btm">${c.rank}</div>
+            `;
+            handDiv.appendChild(el);
+          });
+          cardsWrap.appendChild(handDiv);
+
+          seat.appendChild(cardsWrap);
+          const meta = document.createElement("div");
+          meta.className = "seat-badge";
+          meta.innerHTML = `${p.name} (You) ${badge}`;
+          seat.appendChild(meta);
+        } else {
+          // Opponent cards rotated to face inward toward the center of the table
+          const rotateToCenter = angleDeg + 90;
+          cardsWrap.style.transform = `rotate(${rotateToCenter}deg)`;
+
+          const backs = document.createElement("div");
+          backs.className = "card-backs";
+          for (let i = 0; i < p.cardCount; i++) {
+            const card = document.createElement("div");
+            card.className = `card-back ${isTarget ? "clickable" : ""}`;
+            if (isTarget) {
+              card.title = `Draw card ${i + 1} from ${p.name}`;
+              card.onclick = () => send({ type: "DRAW_CARD", cardIndex: i });
+            }
+            backs.appendChild(card);
           }
-          backs.appendChild(card);
+          cardsWrap.appendChild(backs);
+
+          const meta = document.createElement("div");
+          meta.className = "seat-badge";
+          meta.innerHTML = `${p.name} ${badge}`;
+          seat.appendChild(meta);
+          seat.appendChild(cardsWrap);
         }
 
-        seat.innerHTML = `<div class="opp-meta">${p.name} ${badge}</div>`;
-        seat.appendChild(backs);
-        oppGrid.appendChild(seat);
+        seatsLayer.appendChild(seat);
       });
 
-      const turnEl = document.getElementById("turn-indicator");
-      const current = state.players.find((p) => p.id === state.currentTurnId);
-      turnEl.className = `turn-indicator ${isMyTurn ? "yours" : ""}`;
-      turnEl.textContent = isMyTurn ? "Your turn — pick a card!" : current ? `${current.name}'s turn` : "Finished";
-      document.getElementById("last-event").textContent = state.lastEvent;
-
-      // Render My Hand
-      const handEl = document.getElementById("my-hand");
-      handEl.innerHTML = "";
-      const myHand = state.myHand || [];
-      document.getElementById("my-card-count").textContent = myHand.length;
-      myHand.forEach((c) => {
+      // Render discarded cards face-up in the center pile
+      const pile = document.getElementById("discard-pile");
+      pile.innerHTML = "";
+      const discarded = state.discardedCards || [];
+      if (discarded.length === 0) {
+        discardJitterCache.clear();
+      }
+      discarded.forEach((c, idx) => {
+        const key = `${idx}-${c.suit}-${c.rank}`;
+        const { dx, dy, deg } = getDiscardTransform(key);
         const isRed = c.suit === "hearts" || c.suit === "diamonds";
-        const isJack = c.rank === "J";
         const el = document.createElement("div");
-        el.className = `card-face ${isRed ? "red" : ""} ${isJack ? "joker" : ""}`;
+        el.className = `discard-card ${isRed ? "red" : ""}`;
+        el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${deg}deg)`;
         el.innerHTML = `
           <div class="card-rank">${c.rank}</div>
           <div class="card-suit">${SUIT_SYMBOLS[c.suit]}</div>
           <div class="card-rank-btm">${c.rank}</div>
         `;
-        handEl.appendChild(el);
+        pile.appendChild(el);
       });
+
+      // Update ticker
+      const turnEl = document.getElementById("turn-indicator");
+      const current = players.find((p) => p.id === state.currentTurnId);
+      turnEl.className = `turn-indicator ${isMyTurn ? "yours" : ""}`;
+      turnEl.textContent = isMyTurn ? "Your turn — pick a card!" : current ? `${current.name}'s turn` : "Finished";
+      document.getElementById("last-event").textContent = state.lastEvent;
     }
+
 
     function renderGameOver(state, isHost) {
       const loser = state.players.find((p) => p.id === state.loserId);
@@ -654,6 +884,104 @@
       document.getElementById("btn-end-game").classList.toggle("hidden", !isHost);
       document.getElementById("gameover-wait").classList.toggle("hidden", isHost);
     }
+
+        let lastAnimatedSeq = 0;
+
+    function getSeatCenter(playerId) {
+      const seat = document.querySelector(`[data-player-id="${playerId}"]`);
+      if (!seat) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const r = seat.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+
+    function getDiscardCenter() {
+      const pile = document.getElementById("discard-pile");
+      if (!pile) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const r = pile.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+
+    function makeFlyingCardEl(cardObj) {
+      const el = document.createElement("div");
+      if (!cardObj) {
+        // Face-down card back
+        el.className = "card-back flying-card";
+      } else {
+        const isRed = cardObj.suit === "hearts" || cardObj.suit === "diamonds";
+        el.className = `discard-card flying-card ${isRed ? "red" : ""}`;
+        el.innerHTML = `
+          <div class="card-rank">${cardObj.rank}</div>
+          <div class="card-suit">${SUIT_SYMBOLS[cardObj.suit]}</div>
+          <div class="card-rank-btm">${cardObj.rank}</div>
+        `;
+      }
+      return el;
+    }
+
+    function animateFlight(el, from, to, fromDeg, toDeg, durationMs = 450) {
+      const fx = document.getElementById("fx-layer");
+      el.style.left = "0px";
+      el.style.top = "0px";
+      el.style.transition = `transform ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      el.style.transform = `translate(${from.x - 28}px, ${from.y - 41}px) rotate(${fromDeg}deg)`;
+      fx.appendChild(el);
+
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            el.style.transform = `translate(${to.x - 28}px, ${to.y - 41}px) rotate(${toDeg}deg)`;
+          });
+        });
+        setTimeout(() => {
+          el.remove();
+          resolve();
+        }, durationMs + 30);
+      });
+    }
+
+    async function handleGameStateWithAnimations(msg) {
+      const mv = msg.lastMove;
+      const shouldAnimate =
+        mv &&
+        mv.seq > lastAnimatedSeq &&
+        currentState &&
+        currentState.phase === "PLAYING" &&
+        !views.table.classList.contains("hidden");
+
+      if (!shouldAnimate) {
+        if (mv) lastAnimatedSeq = mv.seq;
+        currentState = msg;
+        render(msg);
+        return;
+      }
+
+      lastAnimatedSeq = mv.seq;
+
+      // 1. Fly drawn card (face-down) from target seat to drawer seat
+      const from = getSeatCenter(mv.targetId);
+      const to = getSeatCenter(mv.drawerId);
+      const drawEl = makeFlyingCardEl(null);
+      await animateFlight(drawEl, from, to, (Math.random() - 0.5) * 40, 0, 420);
+
+      // 2. If a pair was formed, fly both face-up cards from drawer to center discard pile
+      if (mv.discardedCards && mv.discardedCards.length > 0) {
+        const pileCenter = getDiscardCenter();
+        const flights = mv.discardedCards.map((c, idx) => {
+          const el = makeFlyingCardEl(c);
+          const jitterX = (Math.random() - 0.5) * 44;
+          const jitterY = (Math.random() - 0.5) * 28;
+          const target = { x: pileCenter.x + jitterX, y: pileCenter.y + jitterY };
+          const endDeg = (Math.random() - 0.5) * 60;
+          return animateFlight(el, to, target, idx === 0 ? -12 : 12, endDeg, 460);
+        });
+        await Promise.all(flights);
+      }
+
+      currentState = msg;
+      render(msg);
+    }
+
     </script>
+    <div id="fx-layer"></div>
   </body>
 </html>

@@ -41,7 +41,7 @@ func ShuffleDeck(cards []Card) {
 	})
 }
 
-func RemovePairs(hand []Card) (remaining []Card, discardedRanks []string) {
+func RemovePairs(hand []Card) (remaining []Card, discardedRanks []string, discardedCards []Card) {
 	byRank := make(map[string][]Card)
 	for _, c := range hand {
 		byRank[c.Rank] = append(byRank[c.Rank], c)
@@ -52,11 +52,12 @@ func RemovePairs(hand []Card) (remaining []Card, discardedRanks []string) {
 		pairs := len(cards) / 2
 		for i := 0; i < pairs; i++ {
 			discardedRanks = append(discardedRanks, rank)
+			discardedCards = append(discardedCards, cards[i*2], cards[i*2+1])
 		}
 		if len(cards)%2 == 1 {
 			remaining = append(remaining, cards[len(cards)-1])
 		}
 	}
 
-	return remaining, discardedRanks
+	return remaining, discardedRanks, discardedCards
 }

@@ -44,6 +44,14 @@ type PublicPlayer struct {
 	FinishOrder int          `json:"finishOrder"`
 }
 
+type MoveEvent struct {
+	Seq int `json:"seq"`
+	DrawerID string `json:"drawerId"`
+	TargetID string `json:"targetId"`
+	CardIndex int `json:"cardIndex"`
+	DiscardedCards []Card `json:"discardedCards,omitempty"`
+}
+
 type GameStateView struct {
 	RoomCode       string         `json:"roomCode"`
 	Phase          Phase          `json:"phase"`
@@ -51,9 +59,11 @@ type GameStateView struct {
 	CurrentTurnID  string         `json:"currentTurnId"`
 	TargetPlayerID string         `json:"targetPlayerId"`
 	MyHand         []Card         `json:"myHand"`
+	DiscardedCards []Card         `json:"discardedCards"`
 	Players        []PublicPlayer `json:"players"`
 	LoserID        string         `json:"loserId,omitempty"`
 	LastEvent      string         `json:"lastEvent"`
+	LastMove			 *MoveEvent			`json:"lastMove,omitempty"`
 }
 
 type Room struct {
@@ -65,7 +75,10 @@ type Room struct {
 	SafeCount      int
 	LoserID        string
 	LastEvent      string
+	DiscardedCards []Card
 	botSeq         int
+	LastMove			 *MoveEvent
+	moveSeq				 int
 }
 
 func NewRoom(code, hostID, hostName string) *Room {
@@ -138,6 +151,8 @@ func (r *Room) StartGame() error {
 		return errors.New("need at least 2 players to start")
 	}
 
+	r.LastMove = nil
+
 	deck := NewGulamChorDeck()
 	ShuffleDeck(deck)
 
@@ -154,7 +169,8 @@ func (r *Room) StartGame() error {
 
 	r.SafeCount = 0
 	for _, p := range r.Players {
-		remaining, _ := RemovePairs(p.Hand)
+		remaining, _, discardedCards := RemovePairs(p.Hand)
+		r.DiscardedCards = append(r.DiscardedCards, discardedCards...)
 		ShuffleDeck(remaining)
 		p.Hand = remaining
 		if len(p.Hand) == 0 {
@@ -192,7 +208,18 @@ func (r *Room) DrawCard(playerID string, cardIndex int) error {
 	target.Hand = append(target.Hand[:cardIndex], target.Hand[cardIndex+1:]...)
 
 	drawer.Hand = append(drawer.Hand, drawn)
-	remaining, discarded := RemovePairs(drawer.Hand)
+	remaining, discardedRanks, discardedCards := RemovePairs(drawer.Hand)
+	r.moveSeq++
+	r.LastMove = &MoveEvent{
+		Seq: r.moveSeq,
+		DrawerID: drawer.ID,
+		TargetID: target.ID,
+		CardIndex: cardIndex,
+		DiscardedCards: discardedCards,
+	}
+	if len(discardedRanks) > 0 {
+		r.DiscardedCards = append(r.DiscardedCards, discardedCards...)
+	}
 	ShuffleDeck(remaining)
 	drawer.Hand = remaining
 
@@ -203,8 +230,8 @@ func (r *Room) DrawCard(playerID string, cardIndex int) error {
 		r.markSafe(drawer)
 	}
 
-	if len(discarded) > 0 {
-		r.LastEvent = fmt.Sprintf("%s drew from %s and discarded a pair of %ss!", drawer.Name, target.Name, discarded[0])
+	if len(discardedRanks) > 0 {
+		r.LastEvent = fmt.Sprintf("%s drew from %s and discarded a pair of %s's!", drawer.Name, target.Name, discardedRanks[0])
 	} else {
 		r.LastEvent = fmt.Sprintf("%s drew a card from %s.", drawer.Name, target.Name)
 	}
@@ -266,6 +293,17 @@ func (r *Room) ViewFor(playerID string) GameStateView {
 			copy(handCopy, p.Hand)
 			view.MyHand = handCopy
 		}
+	}
+
+	if len(r.DiscardedCards) > 0 {
+		discCopy := make([]Card, len(r.DiscardedCards))
+		copy(discCopy, r.DiscardedCards)
+		view.DiscardedCards = discCopy
+	}
+
+	if r.LastMove != nil {
+		mv := *r.LastMove
+		view.LastMove = &mv
 	}
 
 	return view
